@@ -1,5 +1,7 @@
 package cc.lvjia.wings.server.net;
 
+import cc.lvjia.wings.WingsAttachments;
+import cc.lvjia.wings.client.net.ClientFlightSyncApplier;
 import cc.lvjia.wings.server.net.clientbound.MessageSyncFlight;
 import cc.lvjia.wings.server.net.serverbound.MessageControlFlying;
 import net.minecraft.server.level.ServerPlayer;
@@ -7,6 +9,7 @@ import net.minecraft.world.entity.Entity;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -15,7 +18,7 @@ import org.apache.logging.log4j.Logger;
 public final class Network {
     private static final Logger LOGGER = LogManager.getLogger("WingsNetwork");
     // payload 注册版本号，协议变更时需更新
-    private static final String VERSION = "1";
+    private static final String VERSION = "2";
 
     public void register(IEventBus modBus) {
         modBus.addListener(this::onRegisterPayloadHandlers);
@@ -30,9 +33,15 @@ public final class Network {
                 .playToServer(MessageControlFlying.TYPE, MessageControlFlying.STREAM_CODEC, MessageControlFlying::handle);
 
         // 飞行快照走服务端→客户端
-        registrar.playToClient(MessageSyncFlight.TYPE, MessageSyncFlight.STREAM_CODEC, MessageSyncFlight::handle);
+        registrar.playToClient(MessageSyncFlight.TYPE, MessageSyncFlight.STREAM_CODEC, Network::handleSyncFlight);
 
         LOGGER.info("Network payloads registered (version={})", VERSION);
+    }
+
+    private static void handleSyncFlight(MessageSyncFlight message, IPayloadContext context) {
+        context.enqueueWork(() -> ClientFlightSyncApplier.apply(message.playerId(), message.flight(),
+                context.player().level(), player -> player.hasData(WingsAttachments.FLIGHT.get()),
+                player -> player.getData(WingsAttachments.FLIGHT.get())));
     }
 
     // 向指定玩家发送消息

@@ -52,7 +52,7 @@ public final class FlightDefault implements Flight {
     private static final int INITIAL_TIME_FLYING = 0;
 
     /** 飞行时长上限 tick，达到后若在地面则在本地玩家侧自动关闭飞行。 */
-    private static final int MAX_TIME_FLYING = 20;
+    static final int MAX_TIME_FLYING = 20;
 
     /** 前向最小速度（玩家未按 W 时的滑行速度）。 */
     private static final float MIN_SPEED = 0.03F;
@@ -396,25 +396,18 @@ public final class FlightDefault implements Flight {
     // 将飞行状态写入网络缓冲区（服务端→客户端）
     @Override
     public void serialize(FriendlyByteBuf buf) {
-        buf.writeBoolean(this.isFlying());
-        buf.writeVarInt(this.getTimeFlying());
-        buf.writeIdentifier(wingIdFor(this.getWing()));
-        buf.writeByte(this.getAnimationState().id());
+        new FlightSyncState(wingIdFor(this.getWing()), this.isFlying(), this.getTimeFlying(),
+                this.getAnimationState()).write(buf);
     }
 
     // 从网络缓冲区读取飞行状态（客户端接收）
     @Override
     public void deserialize(FriendlyByteBuf buf) {
-        this.setIsFlying(buf.readBoolean());
-        this.loadTimeFlying(buf.readVarInt());
-        Identifier wingId;
-        try {
-            wingId = buf.readIdentifier();
-        } catch (IllegalArgumentException ex) {
-            wingId = DEFAULT_WING_ID;
-        }
-        this.setWing(wingFrom(wingId));
-        this.loadAnimationState(FlightAnimationState.byId(buf.readUnsignedByte()));
+        FlightSyncState snapshot = FlightSyncState.read(buf);
+        this.setIsFlying(snapshot.flying());
+        this.loadTimeFlying(snapshot.timeFlying());
+        this.setWing(wingFrom(snapshot.wing()));
+        this.loadAnimationState(snapshot.animation());
     }
 
     private void loadAnimationState(FlightAnimationState animationState) {
