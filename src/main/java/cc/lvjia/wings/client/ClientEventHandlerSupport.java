@@ -120,9 +120,12 @@ public final class ClientEventHandlerSupport {
         }
         ResourceKey<Level> current = player.level().dimension();
         if (current != lastPlayerDimension) {
+            boolean switchedDimension = lastPlayerDimension != null;
             lastPlayerDimension = current;
-            // 维度切换后旧维度的积压快照不能再应用到新维度。
-            ClientFlightSyncApplier.clear();
+            if (switchedDimension) {
+                // 只在真正发生维度切换时清空，避免首次进服丢掉提前到达的同步包。
+                ClientFlightSyncApplier.clear();
+            }
             FlightViews.invalidate(player);
         }
     }
