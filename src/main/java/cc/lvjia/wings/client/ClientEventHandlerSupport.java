@@ -2,6 +2,7 @@ package cc.lvjia.wings.client;
 
 import cc.lvjia.wings.client.flight.FlightPoseSupport;
 import cc.lvjia.wings.client.flight.FlightViews;
+import cc.lvjia.wings.client.net.ClientFlightSyncApplier;
 import cc.lvjia.wings.server.flight.Flight;
 import cc.lvjia.wings.server.flight.Flights;
 import cc.lvjia.wings.util.MathH;
@@ -120,6 +121,8 @@ public final class ClientEventHandlerSupport {
         ResourceKey<Level> current = player.level().dimension();
         if (current != lastPlayerDimension) {
             lastPlayerDimension = current;
+            // 维度切换后旧维度的积压快照不能再应用到新维度。
+            ClientFlightSyncApplier.clear();
             FlightViews.invalidate(player);
         }
     }

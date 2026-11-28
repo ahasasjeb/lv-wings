@@ -41,7 +41,7 @@ public final class WingsLayerRenderer {
 
     public static void submitWings(@NonNull PoseStack poseStack, @NonNull SubmitNodeCollector submitNodeCollector,
                                    int packedLight, @NonNull AvatarRenderState state, @NonNull PlayerModel parentModel) {
-        AbstractClientPlayer player = resolvePlayer(state);
+        AbstractClientPlayer player = ClientRenderHookSupport.resolvePlayer(state);
         if (player == null || player.isInvisible()) {
             return;
         }
@@ -92,7 +92,7 @@ public final class WingsLayerRenderer {
             return;
         }
 
-        AbstractClientPlayer player = resolvePlayer(state);
+        AbstractClientPlayer player = ClientRenderHookSupport.resolvePlayer(state);
         if (player == null || hasVisibleWings(player)) {
             return;
         }
@@ -113,12 +113,6 @@ public final class WingsLayerRenderer {
                 OverlayTexture.NO_OVERLAY,
                 state.outlineColor);
         poseStack.popPose();
-    }
-
-    private static AbstractClientPlayer resolvePlayer(AvatarRenderState state) {
-        // 优先按实体 id 反查；渲染状态提取阶段已经解析到玩家时作为兜底，
-        // 避免实体 id 在跨维度/重生瞬间暂时失效导致整层翅膀不渲染。
-        return ClientRenderHookSupport.resolvePlayer(state);
     }
 
     private static boolean hasVisibleWings(AbstractClientPlayer player) {

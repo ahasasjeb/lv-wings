@@ -32,10 +32,6 @@ public final class WingsHooksClient {
                 .onAnimatePlayerModel(new AnimatePlayerModelEvent(player, model, state.ageInTicks, state.xRot)));
     }
 
-    public static void onExtractPlayerRenderState(AbstractClientPlayer player, AvatarRenderState state) {
-        ClientRenderHookSupport.onExtractPlayerRenderState(player);
-    }
-
     public static void onApplyPlayerRotations(AvatarRenderState state, PoseStack matrixStack) {
         ClientRenderHookSupport.withResolvedPlayer(state, player -> {
             float delta = state.ageInTicks - player.tickCount;

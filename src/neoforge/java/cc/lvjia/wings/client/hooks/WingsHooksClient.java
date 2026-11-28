@@ -6,7 +6,6 @@ import cc.lvjia.wings.client.asm.GetCameraEyeHeightEvent;
 import cc.lvjia.wings.client.event.EmptyOffHandPresentEvent;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.model.player.PlayerModel;
-import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
@@ -27,10 +26,6 @@ public final class WingsHooksClient {
                 state,
                 player -> NeoForge.EVENT_BUS.post(new AnimatePlayerModelEvent(player, model, state.ageInTicks,
                         state.xRot)));
-    }
-
-    public static void onExtractPlayerRenderState(AbstractClientPlayer player, AvatarRenderState state) {
-        ClientRenderHookSupport.onExtractPlayerRenderState(player);
     }
 
     public static void onApplyPlayerRotations(AvatarRenderState state, PoseStack matrixStack) {

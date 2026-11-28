@@ -6,6 +6,7 @@ import cc.lvjia.wings.server.net.clientbound.MessageSyncFlight;
 import cc.lvjia.wings.server.net.serverbound.FlightSyncRequestHandler;
 import cc.lvjia.wings.server.net.serverbound.MessageControlFlying;
 import cc.lvjia.wings.server.net.serverbound.MessageRequestFlightSync;
+import net.minecraft.client.Minecraft;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.bus.api.IEventBus;
@@ -45,7 +46,9 @@ public final class Network {
 
     private static void handleSyncFlight(MessageSyncFlight message, IPayloadContext context) {
         context.enqueueWork(() -> ClientFlightSyncApplier.apply(message.playerId(), message.flight(),
-                context.player().level(), player -> player.hasData(WingsAttachments.FLIGHT.get()),
+                // 登录/断线切换瞬间 context.player() 可能为空，直接读取客户端当前 level；
+                // 为空时交给 ClientFlightSyncApplier 延迟到世界可用后再应用。
+                Minecraft.getInstance().level, player -> player.hasData(WingsAttachments.FLIGHT.get()),
                 player -> player.getData(WingsAttachments.FLIGHT.get())));
     }
 

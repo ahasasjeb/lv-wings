@@ -68,9 +68,11 @@ public final class ClientFlightSyncApplier {
         while (iterator.hasNext()) {
             Map.Entry<Integer, PendingSync> entry = iterator.next();
             PendingSync pending = entry.getValue();
-            Level expectedLevel = pending.level() == null ? null : pending.level().get();
-            if (expectedLevel != null && expectedLevel != level) {
-                // 旧维度/旧世界的快照不能应用到新世界里的同 id 实体。
+            WeakReference<Level> expectedLevel = pending.level();
+            if (expectedLevel != null && expectedLevel.get() != level) {
+                // 只要快照原本绑定了 Level，就要求它和当前 Level 是同一实例。
+                // WeakReference 已被 GC 回收时 get() 返回 null，同样视为旧世界快照丢弃，
+                // 避免旧维度的积压数据误应用到新维度的同 id 实体。
                 iterator.remove();
                 continue;
             }
