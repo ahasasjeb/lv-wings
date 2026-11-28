@@ -3,17 +3,16 @@ package cc.lvjia.wings.client.renderer;
 import cc.lvjia.wings.WingsMod;
 import cc.lvjia.wings.client.flight.FlightView;
 import cc.lvjia.wings.client.flight.FlightViews;
+import cc.lvjia.wings.client.hooks.ClientRenderHookSupport;
 import cc.lvjia.wings.server.apparatus.FlightApparatus;
 import cc.lvjia.wings.server.config.WingsConfig;
 import cc.lvjia.wings.server.flight.Flights;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.player.PlayerModel;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
@@ -117,12 +116,9 @@ public final class WingsLayerRenderer {
     }
 
     private static AbstractClientPlayer resolvePlayer(AvatarRenderState state) {
-        Minecraft minecraft = Minecraft.getInstance();
-        ClientLevel level = minecraft.level;
-        if (level != null && level.getEntity(state.id) instanceof AbstractClientPlayer player) {
-            return player;
-        }
-        return null;
+        // 优先按实体 id 反查；渲染状态提取阶段已经解析到玩家时作为兜底，
+        // 避免实体 id 在跨维度/重生瞬间暂时失效导致整层翅膀不渲染。
+        return ClientRenderHookSupport.resolvePlayer(state);
     }
 
     private static boolean hasVisibleWings(AbstractClientPlayer player) {

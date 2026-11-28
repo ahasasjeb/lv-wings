@@ -54,6 +54,12 @@ public final class FlightDefault implements Flight {
     /** 飞行时长上限 tick，达到后若在地面则在本地玩家侧自动关闭飞行。 */
     static final int MAX_TIME_FLYING = 20;
 
+    /**
+     * 兜底全量同步间隔。新追踪者、客户端实体重建或首包应用失败时，
+     * 即使没有后续动画状态变化，也能在一个周期内收敛到服务端权威状态。
+     */
+    private static final int FULL_SYNC_INTERVAL_TICKS = 600;
+
     /** 前向最小速度（玩家未按 W 时的滑行速度）。 */
     private static final float MIN_SPEED = 0.03F;
 
@@ -102,6 +108,9 @@ public final class FlightDefault implements Flight {
     private int prevTimeFlying = INITIAL_TIME_FLYING;
 
     private int timeFlying = INITIAL_TIME_FLYING;
+
+    // -1 表示尚未按玩家 id 错开初始化，避免同一 tick 集中补发。
+    private int fullSyncCountdown = -1;
 
     private boolean isFlying;
 
@@ -365,6 +374,21 @@ public final class FlightDefault implements Flight {
             if (shouldSyncAnimation) {
                 this.sync(PlayerSet.ofOthers());
             }
+            this.tickFullSync(player);
+        }
+    }
+
+    // 低频补发完整状态：飞行中已有动画同步，这里主要覆盖站立/待机时的翅膀信息。
+    private void tickFullSync(Player player) {
+        if (this.fullSyncCountdown < 0) {
+            this.fullSyncCountdown = Math.floorMod(player.getId(), FULL_SYNC_INTERVAL_TICKS);
+        }
+        if (--this.fullSyncCountdown > 0) {
+            return;
+        }
+        this.fullSyncCountdown = FULL_SYNC_INTERVAL_TICKS;
+        if (!this.isFlying() && (this.getWing() != FlightApparatus.NONE || this.getTimeFlying() != 0)) {
+            this.sync(PlayerSet.ofOthers());
         }
     }
 

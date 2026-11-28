@@ -6,9 +6,12 @@ import cc.lvjia.wings.client.asm.GetCameraEyeHeightEvent;
 import cc.lvjia.wings.client.audio.WingsSound;
 import cc.lvjia.wings.client.event.EmptyOffHandPresentEvent;
 import cc.lvjia.wings.client.flight.FlightViews;
+import cc.lvjia.wings.client.net.ClientFlightSyncApplier;
+import cc.lvjia.wings.client.net.ClientNetwork;
 import cc.lvjia.wings.server.flight.Flights;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.world.entity.Entity;
@@ -19,7 +22,19 @@ public final class FabricClientEventHandler {
     }
 
     public static void register() {
-        ClientEntityEvents.ENTITY_LOAD.register((entity, level) -> onEntityJoinWorld(entity));
+        ClientEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+            if (entity instanceof AbstractClientPlayer player && !player.isLocalPlayer()) {
+                // 客户端实体已经创建，但服务端 START_TRACKING 快照可能还没到/曾被丢弃。
+                ClientNetwork.requestFlightSync(player.getId());
+            }
+            onEntityJoinWorld(entity);
+        });
+        ClientEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
+            if (entity instanceof AbstractClientPlayer player) {
+                FlightViews.invalidate(player);
+            }
+        });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> ClientFlightSyncApplier.clear());
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             if (!client.isPaused() && client.level != null) {
                 for (Player player : client.level.players()) {
@@ -29,6 +44,7 @@ public final class FabricClientEventHandler {
                     }
                 }
             }
+            ClientFlightSyncApplier.tick(client.level);
             onClientTick();
         });
     }

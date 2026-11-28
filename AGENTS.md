@@ -43,7 +43,7 @@
     `WingsBottleActions`、`BatBloodBottleItem`、`WingSettings`）。
   - `src/main/resources/data/wings/recipe/brewing`：两平台共享的原版 JSON 酿造配方，替代旧酿造注册和 mixin。
   - `cc.lvjia.wings.server.effect.WingedEffect`：翅膀药水效果。
-  - `cc.lvjia.wings.server.net`：共享网络协议（`Message`、`ControlFlyingMessageHandler`）。
+  - `cc.lvjia.wings.server.net`：共享网络协议（`Message`、`MessageRequestFlightSync`、`ControlFlyingMessageHandler`、`FlightSyncRequestHandler`）。
   - `cc.lvjia.wings.server.dreamcatcher.InSomniable`：梦境捕获能力接口。
   - `cc.lvjia.wings.server.config`：跨加载器配置（`WingsConfigDefaults` 默认值/范围/clamp、
     `FlightAntiCheatSettings` 反作弊配置）。

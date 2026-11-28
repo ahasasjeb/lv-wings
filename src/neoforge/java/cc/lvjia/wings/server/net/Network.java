@@ -3,7 +3,9 @@ package cc.lvjia.wings.server.net;
 import cc.lvjia.wings.WingsAttachments;
 import cc.lvjia.wings.client.net.ClientFlightSyncApplier;
 import cc.lvjia.wings.server.net.clientbound.MessageSyncFlight;
+import cc.lvjia.wings.server.net.serverbound.FlightSyncRequestHandler;
 import cc.lvjia.wings.server.net.serverbound.MessageControlFlying;
+import cc.lvjia.wings.server.net.serverbound.MessageRequestFlightSync;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.bus.api.IEventBus;
@@ -17,7 +19,7 @@ import org.apache.logging.log4j.Logger;
 // NeoForge 网络通道：注册 payload + 发送工具
 public final class Network {
     private static final Logger LOGGER = LogManager.getLogger("WingsNetwork");
-    // payload 注册版本号，协议变更时需更新
+    // payload 注册版本号；新增 optional 通道不需要提高版本，保持旧客户端可连接。
     private static final String VERSION = "2";
 
     public void register(IEventBus modBus) {
@@ -31,6 +33,9 @@ public final class Network {
         // 控制指令走客户端→服务端（optional 表示非必须）
         registrar.optional()
                 .playToServer(MessageControlFlying.TYPE, MessageControlFlying.STREAM_CODEC, MessageControlFlying::handle);
+        registrar.optional()
+                .playToServer(MessageRequestFlightSync.TYPE, MessageRequestFlightSync.STREAM_CODEC,
+                        Network::handleRequestFlightSync);
 
         // 飞行快照走服务端→客户端
         registrar.playToClient(MessageSyncFlight.TYPE, MessageSyncFlight.STREAM_CODEC, Network::handleSyncFlight);
@@ -42,6 +47,15 @@ public final class Network {
         context.enqueueWork(() -> ClientFlightSyncApplier.apply(message.playerId(), message.flight(),
                 context.player().level(), player -> player.hasData(WingsAttachments.FLIGHT.get()),
                 player -> player.getData(WingsAttachments.FLIGHT.get())));
+    }
+
+    private static void handleRequestFlightSync(MessageRequestFlightSync message, IPayloadContext context) {
+        context.enqueueWork(() -> {
+            if (context.player() instanceof ServerPlayer player) {
+                FlightSyncRequestHandler.handle(player, message.playerId(),
+                        target -> target.getData(WingsAttachments.FLIGHT.get()));
+            }
+        });
     }
 
     // 向指定玩家发送消息

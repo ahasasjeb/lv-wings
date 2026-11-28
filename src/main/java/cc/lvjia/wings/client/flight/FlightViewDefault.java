@@ -15,6 +15,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 @SuppressWarnings("null")
 public final class FlightViewDefault implements FlightView {
@@ -38,7 +39,7 @@ public final class FlightViewDefault implements FlightView {
         }
     };
 
-    private final @NonNull Flight flight;
+    private final @NonNull Supplier<@NonNull Flight> flightSupplier;
 
     private final @NonNull Player player;
 
@@ -46,9 +47,15 @@ public final class FlightViewDefault implements FlightView {
 
     private int lastUpdateTick = Integer.MIN_VALUE;
 
-    public FlightViewDefault(@NonNull Player player, @NonNull Flight flight) {
+    public FlightViewDefault(@NonNull Player player, @NonNull Supplier<@NonNull Flight> flightSupplier) {
         this.player = Objects.requireNonNull(player, "player");
-        this.flight = Objects.requireNonNull(flight, "flight");
+        this.flightSupplier = Objects.requireNonNull(flightSupplier, "flight supplier");
+    }
+
+    // 每次读取实时 Flight：玩家重生、切换维度或 attachment 被替换后，
+    // 缓存的视图不会继续盯着旧实例而错过后续同步。
+    private @NonNull Flight flight() {
+        return Objects.requireNonNull(this.flightSupplier.get(), "flight");
     }
 
     @Override
@@ -63,15 +70,17 @@ public final class FlightViewDefault implements FlightView {
             return;
         }
         this.lastUpdateTick = currentTick;
-        this.animator = WingForm.get(this.flight.getWing())
+        Flight flight = this.flight();
+        this.animator = WingForm.get(flight.getWing())
                 .map(view -> this.animator.next(view))
                 .orElseGet(this.animator::nextAbsent);
-        this.animator.update(this.flight, this.player);
+        this.animator.update(flight, this.player);
     }
 
     @Override
     public void tickEyeHeight(float value, FloatConsumer valueOut) {
-        if (this.flight.isFlying() || (this.flight.getFlyingAmount(1.0F) > 0.0F && this.player.getPose() == Pose.FALL_FLYING)) {
+        Flight flight = this.flight();
+        if (flight.isFlying() || (flight.getFlyingAmount(1.0F) > 0.0F && this.player.getPose() == Pose.FALL_FLYING)) {
             valueOut.accept(1.0F);
         }
     }

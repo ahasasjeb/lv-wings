@@ -9,6 +9,7 @@ import cc.lvjia.wings.server.flight.FlightEventSupport;
 import cc.lvjia.wings.server.flight.FlightSpeedAntiCheat;
 import cc.lvjia.wings.server.flight.Flights;
 import cc.lvjia.wings.server.item.WingsItems;
+import cc.lvjia.wings.server.net.serverbound.FlightSyncRequestHandler;
 import cc.lvjia.wings.server.net.serverbound.MessageControlFlying;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -69,6 +70,7 @@ public final class NeoForgeServerEventHandler {
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         MessageControlFlying.clearRateLimit(event.getEntity());
         FlightSpeedAntiCheat.clear(event.getEntity());
+        FlightSyncRequestHandler.clear(event.getEntity());
     }
 
     @SubscribeEvent
