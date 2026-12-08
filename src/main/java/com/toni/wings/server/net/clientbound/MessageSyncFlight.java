@@ -1,8 +1,8 @@
 package com.toni.wings.server.net.clientbound;
 
+import com.toni.wings.client.net.ClientFlightSyncApplier;
 import com.toni.wings.server.flight.Flight;
 import com.toni.wings.server.flight.FlightDefault;
-import com.toni.wings.server.flight.Flights;
 import com.toni.wings.server.net.ClientMessageContext;
 import com.toni.wings.server.net.Message;
 import net.minecraft.network.FriendlyByteBuf;
@@ -40,8 +40,6 @@ public final class MessageSyncFlight implements Message {
     }
 
     public static void handle(MessageSyncFlight message, ClientMessageContext context) {
-        Flights.ifPlayer(context.getWorld().getEntity(message.playerId),
-            (player, flight) -> flight.clone(message.flight)
-        );
+        ClientFlightSyncApplier.receive(message.playerId, message.flight);
     }
 }
