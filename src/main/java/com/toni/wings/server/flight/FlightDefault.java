@@ -10,6 +10,7 @@ import com.toni.wings.util.NBTSerializer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
@@ -24,6 +25,8 @@ public final class FlightDefault implements Flight {
     private static final int INITIAL_TIME_FLYING = 0;
 
     private static final int MAX_TIME_FLYING = 20;
+
+    private static final int FULL_SYNC_INTERVAL_TICKS = 600;
 
     private static final float MIN_SPEED = 0.03F;
 
@@ -44,6 +47,8 @@ public final class FlightDefault implements Flight {
     private final WingState voidState = new WingState(FlightApparatus.NONE, FlightApparatus.FlightState.NONE);
 
     private final FlightAnimationTracker animationTracker = new FlightAnimationTracker();
+
+    private int fullSyncCountdown = -1;
 
     private int prevTimeFlying = INITIAL_TIME_FLYING;
 
@@ -86,7 +91,7 @@ public final class FlightDefault implements Flight {
 
     @Override
     public void setTimeFlying(int timeFlying) {
-        this.timeFlying = timeFlying;
+        this.timeFlying = Mth.clamp(timeFlying, INITIAL_TIME_FLYING, MAX_TIME_FLYING);
     }
 
     @Override
@@ -130,7 +135,7 @@ public final class FlightDefault implements Flight {
 
     private void loadTimeFlying(int timeFlying) {
         this.setTimeFlying(timeFlying);
-        this.setPrevTimeFlying(timeFlying);
+        this.setPrevTimeFlying(this.getTimeFlying());
     }
 
     private int getPrevTimeFlying() {
@@ -149,7 +154,9 @@ public final class FlightDefault implements Flight {
 
     @Override
     public boolean canFly(Player player) {
-        return (this.hasEffect(player) && this.flightApparatus.isUsable(player));
+        return this.hasEffect(player)
+                && player.getFoodData().getFoodLevel() > 0
+                && this.flightApparatus.isUsable(player);
     }
 
     @Override
@@ -174,11 +181,30 @@ public final class FlightDefault implements Flight {
                 float yaw = -MathH.toRadians(player.getYRot()) - MathH.PI;
                 float vxz = -Mth.cos(pitch);
                 float vy = Mth.sin(pitch);
+                // 仰头（俯仰<0）时垂直速度适当缩放，避免抬头飞速度过快
+                if (player.getXRot() < 0.0F) {
+                    float verticalSpeedScale = MathH.transform(
+                            -player.getXRot(),
+                            0.0F, 90.0F,
+                            1.0F, 0.8F);
+                    vy = vy * verticalSpeedScale;
+                }
+                // 向上因子：低头俯冲时升力递减，抬头超过 30° 时也递减（模拟失速）
+                float upwardFactor = 1.0F;
+                if (player.getXRot() > 0.0F) {
+                    upwardFactor = elevationBoost;
+                } else if (player.getXRot() < -30.0F) {
+                    float pitchAbs = -player.getXRot();
+                    upwardFactor = MathH.transform(
+                            pitchAbs,
+                            30.0F, 90.0F,
+                            1.0F, 0.72F);
+                }
                 float vz = Mth.cos(yaw);
                 float vx = Mth.sin(yaw);
                 player.setDeltaMovement(player.getDeltaMovement().add(
                         vx * vxz * speed,
-                        vy * speed + Y_BOOST * (player.getXRot() > 0.0F ? elevationBoost : 1.0D),
+                        vy * speed + Y_BOOST * upwardFactor,
                         vz * vxz * speed));
             }
             if (this.canLand(player)) {
@@ -190,7 +216,7 @@ public final class FlightDefault implements Flight {
             }
         }
         if (!player.level().isClientSide) {
-            if (this.flightApparatus.isUsable(player)) {
+            if (this.canFly(player)) {
                 (this.state = this.state.next(this.flightApparatus)).onUpdate(player);
             } else if (this.isFlying()) {
                 this.setIsFlying(false, PlayerSet.ofAll());
@@ -201,6 +227,19 @@ public final class FlightDefault implements Flight {
 
     @Override
     public void tick(Player player) {
+        if (player.isSpectator()) {
+            boolean changed = this.isFlying() || this.getTimeFlying() != INITIAL_TIME_FLYING;
+            this.loadTimeFlying(INITIAL_TIME_FLYING);
+            changed |= this.getAnimationState() != FlightAnimationState.IDLE;
+            this.setAnimationState(FlightAnimationState.IDLE);
+            this.state = this.state.notFlying();
+            this.setIsFlying(false, PlayerSet.empty());
+            if (changed && player instanceof ServerPlayer) {
+                this.sync(PlayerSet.ofAll());
+            }
+            return;
+        }
+
         boolean hasEffect = this.hasEffect(player);
         if (hasEffect || !player.isEffectiveAi()) {
             if (!hasEffect && !player.level().isClientSide) {
@@ -231,6 +270,22 @@ public final class FlightDefault implements Flight {
             if (shouldSyncAnimation) {
                 this.sync(PlayerSet.ofOthers());
             }
+        }
+        if (player instanceof ServerPlayer) {
+            this.tickFullSync(player);
+        }
+    }
+
+    private void tickFullSync(Player player) {
+        if (this.fullSyncCountdown < 0) {
+            this.fullSyncCountdown = Math.floorMod(player.getId(), FULL_SYNC_INTERVAL_TICKS);
+        }
+        if (--this.fullSyncCountdown > 0) {
+            return;
+        }
+        this.fullSyncCountdown = FULL_SYNC_INTERVAL_TICKS;
+        if (this.getWing() != FlightApparatus.NONE || this.isFlying() || this.getTimeFlying() != 0) {
+            this.sync(PlayerSet.ofOthers());
         }
     }
 

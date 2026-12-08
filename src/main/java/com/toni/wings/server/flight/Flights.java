@@ -2,7 +2,8 @@ package com.toni.wings.server.flight;
 
 import com.toni.wings.WingsAttachments;
 import com.toni.wings.WingsMod;
-import com.toni.wings.server.net.serverbound.MessageControlFlying;
+import com.toni.wings.server.net.serverbound.ControlFlyingMessageHandler;
+import com.toni.wings.server.net.serverbound.FlightSyncRequestHandler;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -69,7 +70,10 @@ public final class Flights {
 
     @SubscribeEvent
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
-        MessageControlFlying.clearRateLimit(event.getEntity());
+        if (event.getEntity() instanceof ServerPlayer player) {
+            ControlFlyingMessageHandler.clearRateLimit(player);
+            FlightSyncRequestHandler.clear(player);
+        }
     }
 
     @SubscribeEvent

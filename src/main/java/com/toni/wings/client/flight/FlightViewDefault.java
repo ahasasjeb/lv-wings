@@ -13,6 +13,7 @@ import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 public final class FlightViewDefault implements FlightView {
     private static final WingState ABSENT_ANIMATOR = new WingState() {
@@ -35,7 +36,7 @@ public final class FlightViewDefault implements FlightView {
         }
     };
 
-    private final Flight flight;
+    private final Supplier<Flight> flight;
 
     private final Player player;
 
@@ -43,7 +44,7 @@ public final class FlightViewDefault implements FlightView {
 
     private int lastUpdateTick = Integer.MIN_VALUE;
 
-    public FlightViewDefault(Player player, Flight flight) {
+    public FlightViewDefault(Player player, Supplier<Flight> flight) {
         this.player = player;
         this.flight = flight;
     }
@@ -60,15 +61,17 @@ public final class FlightViewDefault implements FlightView {
             return;
         }
         this.lastUpdateTick = currentTick;
-        this.animator = WingForm.get(this.flight.getWing())
+        Flight flight = this.flight.get();
+        this.animator = WingForm.get(flight.getWing())
             .map(view -> this.animator.next(view))
             .orElseGet(this.animator::nextAbsent);
-        this.animator.update(this.flight, this.player);
+        this.animator.update(flight, this.player);
     }
 
     @Override
     public void tickEyeHeight(float value, FloatConsumer valueOut) {
-        if (this.flight.isFlying() || (this.flight.getFlyingAmount(1.0F) > 0.0F && this.player.getPose() == Pose.FALL_FLYING)) {
+        Flight flight = this.flight.get();
+        if (flight.isFlying() || (flight.getFlyingAmount(1.0F) > 0.0F && this.player.getPose() == Pose.FALL_FLYING)) {
             valueOut.accept(1.0F);
         }
     }

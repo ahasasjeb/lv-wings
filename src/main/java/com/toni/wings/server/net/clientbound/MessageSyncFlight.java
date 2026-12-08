@@ -1,9 +1,9 @@
 package com.toni.wings.server.net.clientbound;
 
 import com.toni.wings.WingsMod;
+import com.toni.wings.client.net.ClientFlightSyncApplier;
 import com.toni.wings.server.flight.Flight;
 import com.toni.wings.server.flight.FlightDefault;
-import com.toni.wings.server.flight.Flights;
 import com.toni.wings.server.net.Message;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -34,11 +34,10 @@ public record MessageSyncFlight(int playerId, Flight flight) implements Message 
     }
 
     public static void handle(MessageSyncFlight message, IPayloadContext context) {
-        var level = context.player().level();
-        if (level != null) {
-            Flights.ifPlayer(level.getEntity(message.playerId()),
-                (player, flight) -> flight.clone(message.flight())
-            );
-        }
+        context.enqueueWork(() -> {
+            Player receiver = context.player();
+            ClientFlightSyncApplier.apply(message.playerId(), message.flight(),
+                    receiver != null ? receiver.level() : null);
+        });
     }
 }

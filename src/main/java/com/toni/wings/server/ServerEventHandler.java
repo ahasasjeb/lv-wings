@@ -8,6 +8,8 @@ import com.toni.wings.server.command.WingsCommand;
 import com.toni.wings.server.flight.Flight;
 import com.toni.wings.server.flight.Flights;
 import com.toni.wings.server.item.WingsItems;
+import com.toni.wings.server.net.serverbound.ControlFlyingMessageHandler;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
@@ -77,6 +79,9 @@ public final class ServerEventHandler {
         Flights.get(event.getEntity()).ifPresent(flight ->
             flight.tick(event.getEntity())
         );
+        if (event.getEntity() instanceof ServerPlayer player) {
+            ControlFlyingMessageHandler.flushCorrection(player);
+        }
     }
 
     @SubscribeEvent
@@ -88,6 +93,9 @@ public final class ServerEventHandler {
 
     @SubscribeEvent
     public static void onPlayerFlightCheck(PlayerFlightCheckEvent event) {
+        if (event.getEntity().isSpectator()) {
+            return;
+        }
         Flights.get(event.getEntity()).filter(Flight::isFlying)
             .ifPresent(flight -> event.setFlying());
     }

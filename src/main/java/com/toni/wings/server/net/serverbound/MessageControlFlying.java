@@ -3,11 +3,10 @@ package com.toni.wings.server.net.serverbound;
 import com.toni.wings.WingsMod;
 import com.toni.wings.server.flight.Flights;
 import com.toni.wings.server.net.Message;
-import com.toni.wings.server.net.clientbound.MessageSyncFlight;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.world.entity.player.Player;
+import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 public record MessageControlFlying(boolean isFlying) implements Message {
@@ -22,14 +21,12 @@ public record MessageControlFlying(boolean isFlying) implements Message {
     }
 
     public static void handle(MessageControlFlying message, IPayloadContext context) {
-        Player player = context.player();
-        Flights.get(player).ifPresent(flight ->
-            ControlFlyingMessageHandler.handle(player, message.isFlying(), flight,
-                (syncPlayer, state) -> context.reply(new MessageSyncFlight(syncPlayer, state)))
-        );
+        context.enqueueWork(() -> {
+            if (context.player() instanceof ServerPlayer player) {
+                Flights.get(player).ifPresent(flight ->
+                        ControlFlyingMessageHandler.handle(player, message.isFlying(), flight));
+            }
+        });
     }
 
-    public static void clearRateLimit(Player player) {
-        ControlFlyingMessageHandler.clearRateLimit(player);
-    }
 }

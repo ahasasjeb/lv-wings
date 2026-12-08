@@ -6,11 +6,13 @@ import com.toni.wings.WingsMod;
 import com.toni.wings.client.audio.WingsSound;
 import com.toni.wings.client.flight.FlightView;
 import com.toni.wings.client.flight.FlightViews;
+import com.toni.wings.client.net.ClientFlightSyncApplier;
 import com.toni.wings.server.asm.AnimatePlayerModelEvent;
 import com.toni.wings.server.asm.ApplyPlayerRotationsEvent;
 import com.toni.wings.server.asm.EmptyOffHandPresentEvent;
 import com.toni.wings.server.asm.GetCameraEyeHeightEvent;
 import com.toni.wings.server.flight.Flights;
+import com.toni.wings.server.net.serverbound.MessageRequestFlightSync;
 import com.toni.wings.util.MathH;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.PlayerModel;
@@ -21,8 +23,12 @@ import net.minecraft.world.entity.player.Player;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 @EventBusSubscriber(value = Dist.CLIENT, modid = WingsMod.ID)
@@ -123,6 +129,26 @@ public final class ClientEventHandler {
         Player entity = event.getEntity();
         if (entity instanceof AbstractClientPlayer player) {
             FlightViews.get(player).ifPresent(FlightView::tick);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onClientTick(ClientTickEvent.Post event) {
+        ClientFlightSyncApplier.tick(Minecraft.getInstance().level);
+    }
+
+    @SubscribeEvent
+    public static void onDisconnect(ClientPlayerNetworkEvent.LoggingOut event) {
+        ClientFlightSyncApplier.clear();
+    }
+
+    @SubscribeEvent
+    public static void onRemotePlayerJoin(EntityJoinLevelEvent event) {
+        if (event.getEntity() instanceof AbstractClientPlayer player && !player.isLocalPlayer()) {
+            var listener = Minecraft.getInstance().getConnection();
+            if (listener != null && NetworkRegistry.hasChannel(listener, MessageRequestFlightSync.TYPE.id())) {
+                PacketDistributor.sendToServer(new MessageRequestFlightSync(player.getId()));
+            }
         }
     }
 }
