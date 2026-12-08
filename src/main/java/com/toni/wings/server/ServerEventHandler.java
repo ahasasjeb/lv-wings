@@ -8,7 +8,8 @@ import com.toni.wings.server.command.WingsCommand;
 import com.toni.wings.server.flight.Flight;
 import com.toni.wings.server.flight.Flights;
 import com.toni.wings.server.item.WingsItems;
-import com.toni.wings.server.net.serverbound.MessageControlFlying;
+import com.toni.wings.server.net.serverbound.ControlFlyingMessageHandler;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
@@ -82,10 +83,6 @@ public final class ServerEventHandler {
     public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase == TickEvent.Phase.END) {
             Flights.get(event.player).ifPresent(flight -> {
-                if (!event.player.level.isClientSide && event.player.isSpectator()) {
-                    flight.setIsFlying(false, Flight.PlayerSet.ofAll());
-                    return;
-                }
                 flight.tick(event.player);
                 if (!event.player.level.isClientSide && flight.isFlying() && event.player.getAbilities().flying) {
                     event.player.getAbilities().flying = false;
@@ -94,6 +91,9 @@ public final class ServerEventHandler {
                     }
                 }
             });
+            if (event.player instanceof ServerPlayer player) {
+                ControlFlyingMessageHandler.flushCorrection(player);
+            }
         }
     }
 
@@ -106,7 +106,9 @@ public final class ServerEventHandler {
 
     @SubscribeEvent
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
-        MessageControlFlying.clearRateLimit(event.getEntity());
+        if (event.getEntity() instanceof ServerPlayer player) {
+            ControlFlyingMessageHandler.clearRateLimit(player);
+        }
     }
 
     @SubscribeEvent
