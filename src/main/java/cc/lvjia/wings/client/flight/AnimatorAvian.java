@@ -6,14 +6,10 @@ import net.minecraft.world.level.levelgen.synth.SimplexNoise;
 
 import java.util.Random;
 
-/*
-鸟类翅膀动画器
-内部定义多种 Movement 实现 负责不同飞行模式的翼与羽旋转
-使用 Transition 做平滑插值切换
-每个 Movement 用 sin / noise + 权重计算关节角度
-FlapCycle 控制基础拍打节奏
-*/
+// 鸟类翅膀动画器：内部用 Movement 策略模式实现不同飞行模式的翅膀旋转角度
+// 通过 Transition 做状态切换的平滑插值，FlapCycle 控制基础拍打节奏
 public final class AnimatorAvian implements Animator {
+    // 各状态过渡插值持续 tick
     private static final int LAND_TRANSITION_DURATION = 12;
 
     private static final int GLIDE_TRANSITION_DURATION = 60;
@@ -24,13 +20,21 @@ public final class AnimatorAvian implements Animator {
 
     private static final int FALL_TRANSITION_DURATION = 8;
 
+    // 静止姿态基准，其他 Movement 在此之上叠加偏移
     private final Movement restPosition = new RestPosition();
 
     private Movement movement = new IdleMovement();
 
+    // 上一帧和当前帧的拍打相位，用于帧间插值
     private float prevFlapCycle;
 
     private float flapCycle;
+
+    private float preparedDelta = Float.NaN;
+
+    private float preparedFlapTime;
+
+    private double preparedFlapSin;
 
     private static SimplexNoise createNoise() {
         return new SimplexNoise(new LegacyRandomSource(new Random().nextLong()));
@@ -50,7 +54,23 @@ public final class AnimatorAvian implements Animator {
     }
 
     private float getFlapTime(float delta) {
+        if (Float.floatToIntBits(delta) == Float.floatToIntBits(this.preparedDelta)) {
+            return this.preparedFlapTime;
+        }
         return MathH.lerp(this.prevFlapCycle, this.flapCycle, delta);
+    }
+
+    private double getFlapSin(float delta) {
+        if (Float.floatToIntBits(delta) == Float.floatToIntBits(this.preparedDelta)) {
+            return this.preparedFlapSin;
+        }
+        return Math.sin(this.getFlapTime(delta));
+    }
+
+    public void prepareRender(float delta) {
+        this.preparedDelta = delta;
+        this.preparedFlapTime = MathH.lerp(this.prevFlapCycle, this.flapCycle, delta);
+        this.preparedFlapSin = Math.sin(this.preparedFlapTime);
     }
 
     @Override
@@ -88,6 +108,7 @@ public final class AnimatorAvian implements Animator {
 
     @Override
     public void update() {
+        this.preparedDelta = Float.NaN;
         this.prevFlapCycle = this.flapCycle;
         this.flap(this.movement.update());
     }
@@ -96,9 +117,8 @@ public final class AnimatorAvian implements Animator {
         return Math.min(Math.abs(index - 1), 2) / 2.0F;
     }
 
-    // 动画状态策略接口 每个实现为一套翼姿势生成逻辑
-    // update 返回本次更新的 flap 增量
-    // 多数基于 restPosition 叠加偏移量
+    // Movement 策略接口：每种飞行模式有一套翅膀/羽毛旋转角度生成逻辑
+    // update() 返回本次 tick 的 flap 增量（控制拍打速度）
     private interface Movement {
         void getWingRotation(int index, float delta, RotationAngles rotation);
 
@@ -108,11 +128,6 @@ public final class AnimatorAvian implements Animator {
 
         default void onEnd() {
         }
-    }
-
-    @FunctionalInterface
-    private interface RotationGetter {
-        void get(Movement movement, int index, float delta, RotationAngles rotation);
     }
 
     private record WingPose(float[] x, float[] y, float[] z) {
@@ -187,7 +202,8 @@ public final class AnimatorAvian implements Animator {
             float cycle = time - pos * 1.2F;
             double x = (Math.sin(cycle + MathH.PI / 2.0D) - 1.0D) / 2.0D * 20.0D + (1.0D - pos) * 50.0D;
             double y = (Math.sin(cycle) * 20.0D + (1.0D - pos) * 14.0D) *
-                    (1.0D - pos * (Math.min(Math.sin(cycle + MathH.PI), 0.0D) / 2.0D + 1.0D) * Math.sin(time));
+                    (1.0D - pos * (Math.min(Math.sin(cycle + MathH.PI), 0.0D) / 2.0D + 1.0D)
+                            * AnimatorAvian.this.getFlapSin(delta));
             AnimatorAvian.this.restPosition.getWingRotation(index, delta, rotation);
             rotation.add(x, y, 4.0D);
         }
@@ -211,8 +227,7 @@ public final class AnimatorAvian implements Animator {
         @Override
         public void getWingRotation(int index, float delta, RotationAngles rotation) {
             float pos = AnimatorAvian.this.getWeight(index);
-            float time = AnimatorAvian.this.getFlapTime(delta);
-            double y = (Math.sin(time) * 5.0D - 14.0D) * pos;
+            double y = (AnimatorAvian.this.getFlapSin(delta) * 5.0D - 14.0D) * pos;
             AnimatorAvian.this.restPosition.getWingRotation(index, delta, rotation);
             rotation.add(0.0D, y, 0.0D);
         }
@@ -249,17 +264,15 @@ public final class AnimatorAvian implements Animator {
         @Override
         public void getWingRotation(int index, float delta, RotationAngles rotation) {
             float pos = AnimatorAvian.this.getWeight(index);
-            float time = AnimatorAvian.this.getFlapTime(delta);
             this.wing.get(index, rotation);
-            rotation.add(0.0D, Math.sin(time) * 3.0D * pos, 0.0D);
+            rotation.add(0.0D, AnimatorAvian.this.getFlapSin(delta) * 3.0D * pos, 0.0D);
         }
 
         @Override
         public void getFeatherRotation(int index, float delta, RotationAngles rotation) {
             float pos = AnimatorAvian.this.getWeight(index);
-            float time = AnimatorAvian.this.getFlapTime(delta);
             this.feather.get(index, rotation);
-            rotation.add(0.0D, -Math.sin(time) * 5.0D * pos, 0.0D);
+            rotation.add(0.0D, -AnimatorAvian.this.getFlapSin(delta) * 5.0D * pos, 0.0D);
         }
 
         @Override
@@ -280,7 +293,8 @@ public final class AnimatorAvian implements Animator {
             float cycle = time - pos * 1.2F;
             double x = (Math.sin(cycle + MathH.PI / 2.0D) - 1.0D) / 2.0D * 16.0D + 8.0D;
             double y = (Math.sin(cycle) * 26.0D + 12.0D) *
-                    (1.0D - pos * (Math.min(Math.sin(cycle + MathH.PI), 0.0D) / 2.0D + 1.0D) * Math.sin(time));
+                    (1.0D - pos * (Math.min(Math.sin(cycle + MathH.PI), 0.0D) / 2.0D + 1.0D)
+                            * AnimatorAvian.this.getFlapSin(delta));
             AnimatorAvian.this.restPosition.getWingRotation(index, delta, rotation);
             rotation.add(x, y, 0.0D);
         }
@@ -340,6 +354,8 @@ public final class AnimatorAvian implements Animator {
         private final RotationAngles endRotation = new RotationAngles();
         private int lastTime, time;
         private boolean isActive = true;
+        private float preparedDelta = Float.NaN;
+        private float preparedWeight;
 
         private Transition(Movement start, Movement end, int duration) {
             this.start = start;
@@ -350,18 +366,20 @@ public final class AnimatorAvian implements Animator {
 
         @Override
         public void getWingRotation(int index, float delta, RotationAngles rotation) {
-            this.lerpRotation(index, delta, Movement::getWingRotation, rotation);
+            this.start.getWingRotation(index, delta, this.startRotation);
+            this.end.getWingRotation(index, delta, this.endRotation);
+            this.lerpRotation(delta, rotation);
         }
 
         @Override
         public void getFeatherRotation(int index, float delta, RotationAngles rotation) {
-            this.lerpRotation(index, delta, Movement::getFeatherRotation, rotation);
+            this.start.getFeatherRotation(index, delta, this.startRotation);
+            this.end.getFeatherRotation(index, delta, this.endRotation);
+            this.lerpRotation(delta, rotation);
         }
 
-        private void lerpRotation(int index, float delta, RotationGetter getter, RotationAngles rotation) {
-            getter.get(this.start, index, delta, this.startRotation);
-            getter.get(this.end, index, delta, this.endRotation);
-            float t = MathH.easeInOut(MathH.lerp(this.lastTime, this.time, delta) / this.duration);
+        private void lerpRotation(float delta, RotationAngles rotation) {
+            float t = this.getWeight(delta);
             rotation.set(
                     MathH.lerpDegrees(this.startRotation.x(), this.endRotation.x(), t),
                     MathH.lerpDegrees(this.startRotation.y(), this.endRotation.y(), t),
@@ -369,8 +387,17 @@ public final class AnimatorAvian implements Animator {
             );
         }
 
+        private float getWeight(float delta) {
+            if (Float.floatToIntBits(delta) != Float.floatToIntBits(this.preparedDelta)) {
+                this.preparedDelta = delta;
+                this.preparedWeight = MathH.easeInOut(MathH.lerp(this.lastTime, this.time, delta) / this.duration);
+            }
+            return this.preparedWeight;
+        }
+
         @Override
         public float update() {
+            this.preparedDelta = Float.NaN;
             this.lastTime = this.time;
             float flapStart = this.start.update();
             float flapEnd = this.end.update();

@@ -1,9 +1,8 @@
 package cc.lvjia.wings.client.flight;
 
 import cc.lvjia.wings.client.apparatus.WingForm;
-import cc.lvjia.wings.client.flight.state.State;
-import cc.lvjia.wings.client.flight.state.StateIdle;
 import cc.lvjia.wings.server.flight.Flight;
+import cc.lvjia.wings.server.flight.FlightAnimationEngine;
 import cc.lvjia.wings.server.flight.FlightAnimationState;
 import cc.lvjia.wings.util.function.FloatConsumer;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -16,6 +15,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 @SuppressWarnings("null")
 public final class FlightViewDefault implements FlightView {
@@ -39,7 +39,7 @@ public final class FlightViewDefault implements FlightView {
         }
     };
 
-    private final @NonNull Flight flight;
+    private final @NonNull Supplier<@NonNull Flight> flightSupplier;
 
     private final @NonNull Player player;
 
@@ -47,9 +47,15 @@ public final class FlightViewDefault implements FlightView {
 
     private int lastUpdateTick = Integer.MIN_VALUE;
 
-    public FlightViewDefault(@NonNull Player player, @NonNull Flight flight) {
+    public FlightViewDefault(@NonNull Player player, @NonNull Supplier<@NonNull Flight> flightSupplier) {
         this.player = Objects.requireNonNull(player, "player");
-        this.flight = Objects.requireNonNull(flight, "flight");
+        this.flightSupplier = Objects.requireNonNull(flightSupplier, "flight supplier");
+    }
+
+    // 每次读取实时 Flight：玩家重生、切换维度或 attachment 被替换后，
+    // 缓存的视图不会继续盯着旧实例而错过后续同步。
+    private @NonNull Flight flight() {
+        return Objects.requireNonNull(this.flightSupplier.get(), "flight");
     }
 
     @Override
@@ -64,15 +70,17 @@ public final class FlightViewDefault implements FlightView {
             return;
         }
         this.lastUpdateTick = currentTick;
-        this.animator = WingForm.get(this.flight.getWing())
+        Flight flight = this.flight();
+        this.animator = WingForm.get(flight.getWing())
                 .map(view -> this.animator.next(view))
                 .orElseGet(this.animator::nextAbsent);
-        this.animator.update(this.flight, this.player);
+        this.animator.update(flight, this.player);
     }
 
     @Override
     public void tickEyeHeight(float value, FloatConsumer valueOut) {
-        if (this.flight.isFlying() || (this.flight.getFlyingAmount(1.0F) > 0.0F && this.player.getPose() == Pose.FALL_FLYING)) {
+        Flight flight = this.flight();
+        if (flight.isFlying() || (flight.getFlyingAmount(1.0F) > 0.0F && this.player.getPose() == Pose.FALL_FLYING)) {
             valueOut.accept(1.0F);
         }
     }
@@ -130,14 +138,14 @@ public final class FlightViewDefault implements FlightView {
 
             private final @NonNull FormRenderer renderer;
 
-            private @NonNull State state;
+            private final @NonNull FlightAnimationEngine animationEngine = new FlightAnimationEngine();
 
-            private @Nullable FlightAnimationState remoteAnimationState;
+            private @Nullable FlightAnimationState displayedAnimationState;
 
             public WingStrategy(@NonNull WingForm<T> shape) {
                 this.shape = Objects.requireNonNull(shape, "shape");
                 this.animator = Objects.requireNonNull(shape.createAnimator(), "animator");
-                this.state = new StateIdle();
+                FlightAnimationVisuals.begin(FlightAnimationState.IDLE, this.animator);
                 this.renderer = new FormRenderer() {
                     @Override
                     public @NonNull RenderType getRenderType() {
@@ -159,31 +167,19 @@ public final class FlightViewDefault implements FlightView {
                     this.applyRemoteAnimationState(flight.getAnimationState());
                     return;
                 }
-                this.remoteAnimationState = null;
-                State state = Objects.requireNonNull(this.state.update(
-                        flight,
-                        player.getX() - player.xo,
-                        player.getY() - player.yo,
-                        player.getZ() - player.zo,
-                        player
-                ), "state");
-                if (!this.state.equals(state)) {
-                    state.beginAnimation(this.animator);
+                if (this.animationEngine.tick(flight, player)) {
+                    FlightAnimationVisuals.begin(this.animationEngine.getState(), this.animator);
                 }
-                this.state = state;
             }
 
             private void applyRemoteAnimationState(@NonNull FlightAnimationState animationState) {
                 FlightAnimationState safeAnimationState = Objects.requireNonNull(animationState, "animation state");
-                if (this.remoteAnimationState == safeAnimationState) {
+                if (this.displayedAnimationState == safeAnimationState) {
                     return;
                 }
-                this.remoteAnimationState = safeAnimationState;
-                State state = State.create(safeAnimationState);
-                if (!this.state.getClass().equals(state.getClass())) {
-                    state.beginAnimation(this.animator);
-                }
-                this.state = state;
+                this.displayedAnimationState = safeAnimationState;
+                this.animationEngine.load(safeAnimationState);
+                FlightAnimationVisuals.begin(safeAnimationState, this.animator);
             }
 
             @Override

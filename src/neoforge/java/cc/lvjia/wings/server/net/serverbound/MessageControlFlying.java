@@ -18,7 +18,7 @@ import org.apache.logging.log4j.Logger;
  * 服务端会再次校验玩家是否允许飞行（例如是否拥有翅膀/是否满足条件）。
  */
 public record MessageControlFlying(boolean isFlying) implements Message {
-    public static final CustomPacketPayload.Type<MessageControlFlying> TYPE = new CustomPacketPayload.Type<>(WingsMod.locate("control_flying"));
+    public static final CustomPacketPayload.Type<MessageControlFlying> TYPE = new CustomPacketPayload.Type<>(WingsMod.locate("f"));
     public static final StreamCodec<FriendlyByteBuf, MessageControlFlying> STREAM_CODEC =
             StreamCodec.of((buf, message) -> buf.writeBoolean(message.isFlying()),
                     buf -> new MessageControlFlying(buf.readBoolean()));
