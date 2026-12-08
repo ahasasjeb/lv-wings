@@ -1,6 +1,6 @@
 # 项目结构说明
 
-这是一个 Minecraft 26.3 的 Fabric + NeoForge 双加载器项目。当前 RC 迁移只验证 Fabric；NeoForge 源码同步迁移，等待兼容 26.3 的加载器发布后再编译验证。源码统一放在根目录的 `src` 下，通过 source set 区分共享代码和平台胶水代码。
+这是一个 Minecraft 26.4 的 Fabric + NeoForge 双加载器项目。源码统一放在根目录的 `src` 下，通过 source set 区分共享代码和平台胶水代码。
 
 ## 目录约定
 
@@ -65,11 +65,9 @@
     客户端 mixin/hook 后的共享行为。
 
 ## 构建与验证
-- 双平台完整验证命令：`.\gradlew.bat build`（Fabric + NeoForge 26.3.0.1-beta）。快照 / RC 期间可用
+- 双平台完整验证命令：`.\gradlew.bat build`（Fabric + NeoForge 26.4.0.0-beta）。快照 / RC 期间可用
   `-PfabricOnly=true` 跳过 NeoForge 配置。
-- `gradle.properties` 里的 `neoForge.neoFormRuntime.version=2.0.31` 是当前必需的覆盖：ModDevGradle
-  默认的 NeoForm 运行时 2.0.18 内置旧版 JST，无法对 `net.minecraft.core.HolderSet$1` 这类匿名类应用 AT，
-  会导致 `:neoforge:createMinecraftArtifacts` 重编译 Minecraft 源码失败。升级 ModDevGradle 后应重新评估是否仍需要。
+- ModDevGradle 2.0.150 默认使用 NeoForm Runtime 2.0.31，支持对 `net.minecraft.core.HolderSet$1` 这类匿名类应用 AT。
 - 无窗口迁移验证：`.\gradlew.bat -PfabricOnly=true -I scripts/verify-fabric-migration.gradle :fabric:migrationSmoke`。
   实际验证 Fabric Mixin 变换、两种翅膀模型和酿造配方；不替代进世界后的视觉和联机测试。
 - 编译需要 JDK 25

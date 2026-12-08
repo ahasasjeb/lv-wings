@@ -10,7 +10,8 @@ import com.mojang.brigadier.exceptions.DynamicCommandExceptionType;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.SerializableArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -18,15 +19,23 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.concurrent.CompletableFuture;
 
-public class WingsArgument implements ArgumentType<FlightApparatus> {
+public final class WingsArgument implements SerializableArgument.ContextFree<FlightApparatus> {
+    private static final WingsArgument INSTANCE = new WingsArgument();
+    public static final SerializableArgument.Type<WingsArgument> TYPE = SerializableArgument.singletonType(INSTANCE);
+
     public static final DynamicCommandExceptionType ERROR_UNKNOWN_WING = new DynamicCommandExceptionType(e -> Component.translatable("wings.wingsNotFound", e));
     private static final Collection<String> EXAMPLES = Arrays.asList("wings:angel_wings", "wings:dragon_wings");
 
-    public WingsArgument() {
+    private WingsArgument() {
     }
 
-    public static WingsArgument wings() {
-        return new WingsArgument();
+    public static ArgumentType<FlightApparatus> wings() {
+        return INSTANCE.toBrigadier();
+    }
+
+    @Override
+    public SerializableArgument.Type<WingsArgument> type() {
+        return TYPE;
     }
 
     public static FlightApparatus getWings(CommandContext<CommandSourceStack> ctx, String value) {
@@ -40,8 +49,9 @@ public class WingsArgument implements ArgumentType<FlightApparatus> {
     }
 
     @Override
-    public <S> CompletableFuture<Suggestions> listSuggestions(CommandContext<S> ctx, SuggestionsBuilder builder) {
-        return SharedSuggestionProvider.suggestResource(WingsMod.WINGS.keySet(), builder);
+    public CompletableFuture<Suggestions> listSuggestions(CommandContext<? extends SuggestionContext> ctx,
+                                                         SuggestionsBuilder builder) {
+        return SuggestionContext.suggestResource(WingsMod.WINGS.keySet(), builder);
     }
 
     @Override

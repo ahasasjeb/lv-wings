@@ -9,7 +9,7 @@ public final class BodyRotationHookSupport {
 
     public static void apply(LivingEntity living, float movementYaw, float hardLimit, float softLimit) {
         living.yBodyRot += Mth.wrapDegrees(movementYaw - living.yBodyRot) * 0.3F;
-        float theta = Mth.clamp(
+        float theta = Math.clamp(
                 Mth.wrapDegrees(living.getYRot() - living.yBodyRot),
                 -hardLimit,
                 hardLimit);

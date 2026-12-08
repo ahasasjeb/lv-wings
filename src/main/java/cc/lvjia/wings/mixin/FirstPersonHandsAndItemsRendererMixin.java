@@ -18,8 +18,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(FirstPersonHandsAndItemsRenderer.class)
 public abstract class FirstPersonHandsAndItemsRendererMixin {
     @Shadow
-    private void renderPlayerArm(PoseStack poseStack, SubmitNodeCollector collector, int light,
-                                 float inverseArmHeight, float attack, HumanoidArm arm, PlayerRenderState playerState) {
+    private void submitPlayerArm(PoseStack poseStack, SubmitNodeCollector collector, int light,
+                                 float inverseArmHeight, float attack, InteractionHand hand,
+                                 HumanoidArm arm, PlayerRenderState playerState) {
     }
 
     @Inject(method = "submitArmWithItem", at = @At(value = "INVOKE",
@@ -31,7 +32,7 @@ public abstract class FirstPersonHandsAndItemsRendererMixin {
         var avatar = playerState.avatarRenderState;
         if (hand == InteractionHand.OFF_HAND && itemStack.isEmpty() && avatar != null && !avatar.isInvisible
                 && ((EmptyOffhandRenderState) state).wings$renderEmptyOffhand()) {
-            this.renderPlayerArm(poseStack, collector, light, inverseArmHeight, attack,
+            this.submitPlayerArm(poseStack, collector, light, inverseArmHeight, attack, hand,
                     avatar.mainArm.getOpposite(), playerState);
         }
     }

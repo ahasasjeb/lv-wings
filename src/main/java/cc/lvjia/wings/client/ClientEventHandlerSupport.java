@@ -99,7 +99,7 @@ public final class ClientEventHandlerSupport {
         if (!Float.isFinite(targetRoll)) {
             targetRoll = 0.0F;
         }
-        targetRoll = Mth.clamp(targetRoll, -35.0F, 35.0F);
+        targetRoll = Math.clamp(targetRoll, -35.0F, 35.0F);
         // 使用 approachDegrees 做平滑插值，避免突变
         smoothedCameraRoll = Mth.approachDegrees(smoothedCameraRoll, targetRoll, 8.0F);
         if (!flight.isFlying() && Math.abs(smoothedCameraRoll) < 0.01F) {

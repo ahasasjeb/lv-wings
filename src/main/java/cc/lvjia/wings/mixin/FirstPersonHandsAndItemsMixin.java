@@ -6,7 +6,6 @@ import cc.lvjia.wings.client.hooks.WingsHooksClient;
 import net.minecraft.client.player.FirstPersonHandsAndItems;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderState;
-import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -26,14 +25,14 @@ public abstract class FirstPersonHandsAndItemsMixin {
 
     // 前两个 clamp 处理双手忙碌，第三个处理主手，第四个才是副手换装。
     @Redirect(method = "tick(Lnet/minecraft/client/player/LocalPlayer;)V",
-            at = @At(value = "INVOKE", target = "Lnet/minecraft/util/Mth;clamp(FFF)F", ordinal = 3))
+            at = @At(value = "INVOKE", target = "Ljava/lang/Math;clamp(FFF)F", ordinal = 3, remap = false))
     private float wings$animateEmptyOffhand(float value, float min, float max, LocalPlayer player) {
         if (ItemInHandHookSupport.canRenderEmptyOffhand(player.getOffhandItem(), player.getMainHandItem())) {
             boolean lowerHand = WingsHooksClient.onCheckDoReequipAnimation(
                     this.offHandItem, player.getOffhandItem(), -1, this.mainHandItem);
-            return Mth.clamp((lowerHand ? 0.0F : 1.0F) - this.offHandHeight, min, max);
+            return Math.clamp((lowerHand ? 0.0F : 1.0F) - this.offHandHeight, min, max);
         }
-        return Mth.clamp(value, min, max);
+        return Math.clamp(value, min, max);
     }
 
     @Inject(method = "extractRenderState", at = @At("TAIL"))

@@ -201,7 +201,7 @@ public final class FlightDefault implements Flight {
     public float getFlyingAmount(float delta) {
         float amount = FLY_AMOUNT_CURVE
                 .eval(MathH.lerp(this.getPrevTimeFlying(), this.getTimeFlying(), delta) / MAX_TIME_FLYING);
-        return Mth.clamp(amount, 0.0F, 1.0F);
+        return Math.clamp(amount, 0.0F, 1.0F);
     }
 
     private int getPrevTimeFlying() {

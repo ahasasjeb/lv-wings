@@ -13,8 +13,10 @@ import cc.lvjia.wings.server.flight.Flights;
 import cc.lvjia.wings.server.item.WingsItems;
 import cc.lvjia.wings.server.sound.WingsSounds;
 import com.mojang.serialization.Lifecycle;
+import net.minecraft.commands.arguments.SerializableArgument;
 import net.minecraft.core.DefaultedMappedRegistry;
 import net.minecraft.core.Registry;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.player.Player;
@@ -47,15 +49,10 @@ public final class WingsMod {
     public static final FlightApparatus SLIME_WINGS = WING_SET.slime();
     public static final FlightApparatus FIRE_WINGS = WING_SET.fire();
     public static final FlightApparatus LVJIA_SUPER_WINGS = WING_SET.lvjiaSuper();
-    private static final DeferredRegister<net.minecraft.commands.synchronization.ArgumentTypeInfo<?, ?>> COMMAND_ARGUMENT_TYPES =
-            DeferredRegister.create(net.minecraft.core.registries.Registries.COMMAND_ARGUMENT_TYPE, ID);
-    public static final DeferredHolder<net.minecraft.commands.synchronization.ArgumentTypeInfo<?, ?>, net.minecraft.commands.synchronization.SingletonArgumentInfo<WingsArgument>> WINGS_ARGUMENT_TYPE =
-            COMMAND_ARGUMENT_TYPES.register("wings", () ->
-                    net.minecraft.commands.synchronization.ArgumentTypeInfos.registerByClass(
-                            WingsArgument.class,
-                            net.minecraft.commands.synchronization.SingletonArgumentInfo.contextFree(WingsArgument::wings)
-                    )
-            );
+    private static final DeferredRegister<SerializableArgument.Type<?>> COMMAND_ARGUMENT_TYPES =
+            DeferredRegister.create(Registries.COMMAND_ARGUMENT_TYPE, ID);
+    public static final DeferredHolder<SerializableArgument.Type<?>, SerializableArgument.Type<WingsArgument>> WINGS_ARGUMENT_TYPE =
+            COMMAND_ARGUMENT_TYPES.register("wings", () -> WingsArgument.TYPE);
     private static WingsMod INSTANCE;
     private final NeoForgeProxy proxy;
 
@@ -67,8 +64,8 @@ public final class WingsMod {
         modEventBus.addListener(Flights::registerCapabilities);
         modEventBus.addListener(InSomniableCapability::registerCapabilities);
 
-        modContainer.registerConfig(ModConfig.Type.COMMON, WingsConfig.SPEC, ID + "-common.toml");
-        modContainer.registerConfig(ModConfig.Type.COMMON, WingsItemsConfig.SPEC, ID + "-items.toml");
+        modContainer.registerConfig(ModConfig.Type.LOCAL, WingsConfig.SPEC, ID + "-common.toml");
+        modContainer.registerConfig(ModConfig.Type.LOCAL, WingsItemsConfig.SPEC, ID + "-items.toml");
         modEventBus.addListener(WingsConfigEvents::onLoad);
         modEventBus.addListener(WingsConfigEvents::onReload);
 

@@ -19,7 +19,6 @@ import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.ClientAsset;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.PlayerSkin;
 import org.jspecify.annotations.NonNull;
 
@@ -49,7 +48,7 @@ public final class WingsLayerRenderer {
         FlightView flight = FlightViews.get(player);
         flight.tick();
         flight.ifFormPresent(form -> {
-            float delta = Mth.clamp(state.ageInTicks - player.tickCount, 0.0F, 1.0F);
+            float delta = Math.clamp(state.ageInTicks - player.tickCount, 0.0F, 1.0F);
             poseStack.pushPose();
             if (state.isCrouching) {
                 poseStack.translate(0.0D, 0.2D, 0.0D);

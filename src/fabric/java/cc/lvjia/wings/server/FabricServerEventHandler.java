@@ -63,7 +63,7 @@ public final class FabricServerEventHandler {
         EntityTrackingEvents.START_TRACKING.register(Flights::onPlayerStartTracking);
         // 注册 /wings 命令
         CommandRegistrationCallback.EVENT
-                .register((dispatcher, buildContext, selection) -> FabricWingsCommand.register(dispatcher, buildContext));
+                .register((dispatcher, buildContext, selection) -> FabricWingsCommand.register(dispatcher));
         InSomniableEventHandler.register();
     }
 
