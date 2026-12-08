@@ -77,6 +77,3 @@
   `build/reports/platform-source-drift.txt`。这个报告用于定位同路径平台文件和同名异路径文件；看到同路径差异不代表必须合并，
   需要按上面的平台 facade 规则判断是否还有业务逻辑可下沉。
 - 双平台编译、测试并产出 jar 只代表 API 兼容；NeoForge 进世界后的运行验证仍需人工完成。
-- 参考工程和本地依赖目录只作对照，不应纳入版本控制；`.gitignore` 已排除 `NeoForge-26.1.x/`、
-  `NeoForge-26.2.x/`、`minecraft_client_26.1.2/`、`minecraft_client_26.2/`、`minecraft_client_26.3/`、
-  `fabric-api-26.1.2/`、`fabric-api-26.2/` 等目录。
