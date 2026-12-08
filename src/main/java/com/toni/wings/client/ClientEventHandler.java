@@ -6,6 +6,7 @@ import com.toni.wings.WingsMod;
 import com.toni.wings.client.audio.WingsSound;
 import com.toni.wings.client.flight.FlightView;
 import com.toni.wings.client.flight.FlightViews;
+import com.toni.wings.client.net.ClientFlightSyncApplier;
 import com.toni.wings.server.asm.AnimatePlayerModelEvent;
 import com.toni.wings.server.asm.ApplyPlayerRotationsEvent;
 import com.toni.wings.server.asm.EmptyOffHandPresentEvent;
@@ -20,6 +21,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.EntityViewRenderEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinWorldEvent;
@@ -124,5 +126,17 @@ public final class ClientEventHandler {
             AbstractClientPlayer player = (AbstractClientPlayer) entity;
             FlightViews.get(player).ifPresent(FlightView::tick);
         }
+    }
+
+    @SubscribeEvent
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase == TickEvent.Phase.END) {
+            ClientFlightSyncApplier.tick(Minecraft.getInstance().level);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onDisconnect(ClientPlayerNetworkEvent.LoggedOutEvent event) {
+        ClientFlightSyncApplier.clear();
     }
 }

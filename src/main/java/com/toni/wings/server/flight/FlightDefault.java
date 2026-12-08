@@ -10,6 +10,7 @@ import com.toni.wings.util.NBTSerializer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
@@ -24,6 +25,8 @@ public final class FlightDefault implements Flight {
     private static final int INITIAL_TIME_FLYING = 0;
 
     private static final int MAX_TIME_FLYING = 20;
+
+    private static final int FULL_SYNC_INTERVAL_TICKS = 600;
 
     private static final float MIN_SPEED = 0.03F;
 
@@ -40,6 +43,8 @@ public final class FlightDefault implements Flight {
     private final List<SyncListener> syncListeners = Lists.newArrayList();
 
     private final WingState voidState = new WingState(FlightApparatus.NONE, FlightApparatus.FlightState.NONE);
+
+    private int fullSyncCountdown = -1;
 
     private int prevTimeFlying = INITIAL_TIME_FLYING;
 
@@ -67,7 +72,7 @@ public final class FlightDefault implements Flight {
 
     @Override
     public void setTimeFlying(int timeFlying) {
-        this.timeFlying = timeFlying;
+        this.timeFlying = Mth.clamp(timeFlying, INITIAL_TIME_FLYING, MAX_TIME_FLYING);
     }
 
     @Override
@@ -107,7 +112,7 @@ public final class FlightDefault implements Flight {
 
     private void loadTimeFlying(int timeFlying) {
         this.setTimeFlying(timeFlying);
-        this.setPrevTimeFlying(timeFlying);
+        this.setPrevTimeFlying(this.getTimeFlying());
     }
 
     @Override
@@ -197,6 +202,17 @@ public final class FlightDefault implements Flight {
 
     @Override
     public void tick(Player player) {
+        if (player.isSpectator()) {
+            boolean changed = this.isFlying() || this.getTimeFlying() != INITIAL_TIME_FLYING;
+            this.loadTimeFlying(INITIAL_TIME_FLYING);
+            this.state = this.state.notFlying();
+            this.setIsFlying(false, PlayerSet.empty());
+            if (changed && player instanceof ServerPlayer) {
+                this.sync(PlayerSet.ofAll());
+            }
+            return;
+        }
+
         boolean hasEffect = this.hasEffect(player);
         if (hasEffect || !player.isEffectiveAi()) {
             if (!hasEffect && !player.level.isClientSide) {
@@ -220,6 +236,22 @@ public final class FlightDefault implements Flight {
             if (this.getTimeFlying() > INITIAL_TIME_FLYING) {
                 this.setTimeFlying(this.getTimeFlying() - 1);
             }
+        }
+        if (player instanceof ServerPlayer) {
+            this.tickFullSync(player);
+        }
+    }
+
+    private void tickFullSync(Player player) {
+        if (this.fullSyncCountdown < 0) {
+            this.fullSyncCountdown = Math.floorMod(player.getId(), FULL_SYNC_INTERVAL_TICKS);
+        }
+        if (--this.fullSyncCountdown > 0) {
+            return;
+        }
+        this.fullSyncCountdown = FULL_SYNC_INTERVAL_TICKS;
+        if (this.getWing() != FlightApparatus.NONE || this.isFlying() || this.getTimeFlying() != 0) {
+            this.sync(PlayerSet.ofOthers());
         }
     }
 
