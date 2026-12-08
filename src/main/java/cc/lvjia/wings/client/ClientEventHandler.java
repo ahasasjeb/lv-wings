@@ -4,11 +4,13 @@ import cc.lvjia.wings.WingsMod;
 import cc.lvjia.wings.client.audio.WingsSound;
 import cc.lvjia.wings.client.flight.FlightView;
 import cc.lvjia.wings.client.flight.FlightViews;
+import cc.lvjia.wings.client.net.ClientFlightSyncApplier;
 import cc.lvjia.wings.server.asm.AnimatePlayerModelEvent;
 import cc.lvjia.wings.server.asm.ApplyPlayerRotationsEvent;
 import cc.lvjia.wings.server.asm.EmptyOffHandPresentEvent;
 import cc.lvjia.wings.server.asm.GetCameraEyeHeightEvent;
 import cc.lvjia.wings.server.flight.Flights;
+import cc.lvjia.wings.server.net.serverbound.MessageRequestFlightSync;
 import cc.lvjia.wings.util.MathH;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
@@ -24,9 +26,12 @@ import net.minecraft.world.level.Level;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 @EventBusSubscriber(value = Dist.CLIENT, modid = WingsMod.ID)
@@ -153,6 +158,7 @@ public final class ClientEventHandler {
 
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
+        ClientFlightSyncApplier.tick(Minecraft.getInstance().level);
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null) {
@@ -163,6 +169,21 @@ public final class ClientEventHandler {
         if (current != lastPlayerDimension) {
             lastPlayerDimension = current;
             FlightViews.invalidate(player);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onDisconnect(ClientPlayerNetworkEvent.LoggingOut event) {
+        ClientFlightSyncApplier.clear();
+    }
+
+    @SubscribeEvent
+    public static void onRemotePlayerJoin(EntityJoinLevelEvent event) {
+        if (event.getEntity() instanceof AbstractClientPlayer player && !player.isLocalPlayer()) {
+            var listener = Minecraft.getInstance().getConnection();
+            if (listener != null && NetworkRegistry.hasChannel(listener, MessageRequestFlightSync.TYPE.id())) {
+                ClientPacketDistributor.sendToServer(new MessageRequestFlightSync(player.getId()));
+            }
         }
     }
 }

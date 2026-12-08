@@ -1,10 +1,9 @@
 package cc.lvjia.wings.server.net.clientbound;
 
-import cc.lvjia.wings.WingsAttachments;
 import cc.lvjia.wings.WingsMod;
+import cc.lvjia.wings.client.net.ClientFlightSyncApplier;
 import cc.lvjia.wings.server.flight.Flight;
 import cc.lvjia.wings.server.flight.FlightDefault;
-import cc.lvjia.wings.server.flight.Flights;
 import cc.lvjia.wings.server.net.Message;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -31,21 +30,9 @@ public record MessageSyncFlight(int playerId, Flight flight) implements Message 
 
     public static void handle(MessageSyncFlight message, IPayloadContext context) {
         context.enqueueWork(() -> {
-            var level = context.player().level();
-            if (level == null) {
-                return;
-            }
-            var entity = level.getEntity(message.playerId());
-            if (!(entity instanceof Player player)) {
-                return;
-            }
-            Flight flight = Flights.get(player).orElse(null);
-            if (flight == null) {
-                flight = new FlightDefault();
-                player.setData(WingsAttachments.FLIGHT.get(), flight);
-            }
-            flight.clone(message.flight());
-            WingsMod.instance().invalidateFlightView(player);
+            Player receiver = context.player();
+            ClientFlightSyncApplier.apply(message.playerId(), message.flight(),
+                    receiver != null ? receiver.level() : null);
         });
     }
 

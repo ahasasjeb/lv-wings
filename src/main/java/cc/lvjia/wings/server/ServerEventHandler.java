@@ -8,6 +8,9 @@ import cc.lvjia.wings.server.command.WingsCommand;
 import cc.lvjia.wings.server.flight.Flight;
 import cc.lvjia.wings.server.flight.Flights;
 import cc.lvjia.wings.server.item.WingsItems;
+import cc.lvjia.wings.server.net.serverbound.ControlFlyingMessageHandler;
+import cc.lvjia.wings.server.net.serverbound.FlightSyncRequestHandler;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
@@ -23,6 +26,7 @@ import net.neoforged.neoforge.event.EventHooks;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.event.entity.EntityMountEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
@@ -77,6 +81,9 @@ public final class ServerEventHandler {
         Flights.get(event.getEntity()).ifPresent(flight ->
                 flight.tick(event.getEntity())
         );
+        if (event.getEntity() instanceof ServerPlayer player) {
+            ControlFlyingMessageHandler.flushCorrection(player);
+        }
     }
 
     @SubscribeEvent
@@ -88,6 +95,9 @@ public final class ServerEventHandler {
 
     @SubscribeEvent
     public static void onPlayerFlightCheck(PlayerFlightCheckEvent event) {
+        if (event.getEntity().isSpectator()) {
+            return;
+        }
         Flights.get(event.getEntity()).filter(Flight::isFlying)
                 .ifPresent(flight -> event.setFlying());
     }
@@ -113,5 +123,13 @@ public final class ServerEventHandler {
     @SubscribeEvent
     public static void onRegisterCommands(RegisterCommandsEvent event) {
         WingsCommand.register(event.getDispatcher());
+    }
+
+    @SubscribeEvent
+    public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            ControlFlyingMessageHandler.clearRateLimit(player);
+            FlightSyncRequestHandler.clear(player);
+        }
     }
 }

@@ -1,7 +1,9 @@
 package cc.lvjia.wings.server.net;
 
 import cc.lvjia.wings.server.net.clientbound.MessageSyncFlight;
+import cc.lvjia.wings.server.net.serverbound.FlightSyncRequestHandler;
 import cc.lvjia.wings.server.net.serverbound.MessageControlFlying;
+import cc.lvjia.wings.server.net.serverbound.MessageRequestFlightSync;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.neoforged.bus.api.IEventBus;
@@ -23,6 +25,12 @@ public final class Network {
         registrar.optional()
                 .playToServer(MessageControlFlying.TYPE, MessageControlFlying.STREAM_CODEC, MessageControlFlying::handle);
 
+        registrar.optional().playToServer(MessageRequestFlightSync.TYPE, MessageRequestFlightSync.STREAM_CODEC,
+                (message, context) -> context.enqueueWork(() -> {
+                    if (context.player() instanceof ServerPlayer player) {
+                        FlightSyncRequestHandler.handle(player, message.playerId());
+                    }
+                }));
         registrar.playToClient(MessageSyncFlight.TYPE, MessageSyncFlight.STREAM_CODEC, MessageSyncFlight::handle);
     }
 

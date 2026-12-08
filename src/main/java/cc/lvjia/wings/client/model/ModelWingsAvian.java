@@ -194,6 +194,7 @@ public final class ModelWingsAvian extends ModelWings<AnimatorAvian> {
 
     @Override
     public void render(AnimatorAvian animator, float delta, PoseStack matrixStack, VertexConsumer buffer, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
+        animator.prepareRender(delta);
         int color = ARGB.colorFromFloat(alpha, red, green, blue);
 
         for (int i = 0; i < this.bonesLeft.size(); i++) {
