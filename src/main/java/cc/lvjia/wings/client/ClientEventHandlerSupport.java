@@ -2,6 +2,7 @@ package cc.lvjia.wings.client;
 
 import cc.lvjia.wings.client.flight.FlightPoseSupport;
 import cc.lvjia.wings.client.flight.FlightViews;
+import cc.lvjia.wings.client.net.ClientFlightSyncApplier;
 import cc.lvjia.wings.server.flight.Flight;
 import cc.lvjia.wings.server.flight.Flights;
 import cc.lvjia.wings.util.MathH;
@@ -119,7 +120,12 @@ public final class ClientEventHandlerSupport {
         }
         ResourceKey<Level> current = player.level().dimension();
         if (current != lastPlayerDimension) {
+            boolean switchedDimension = lastPlayerDimension != null;
             lastPlayerDimension = current;
+            if (switchedDimension) {
+                // 只在真正发生维度切换时清空，避免首次进服丢掉提前到达的同步包。
+                ClientFlightSyncApplier.clear();
+            }
             FlightViews.invalidate(player);
         }
     }

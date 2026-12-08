@@ -1,8 +1,10 @@
 package cc.lvjia.wings.server.flight;
 
+import cc.lvjia.wings.server.net.serverbound.ControlFlyingMessageHandler;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import org.jspecify.annotations.NonNull;
 
 import java.util.function.BiConsumer;
 import java.util.function.Function;
@@ -20,7 +22,7 @@ public final class FlightEventSupport {
     }
 
     // 带条件的 ifPlayer，只有满足 condition 时才执行
-    public static void ifPlayer(Entity entity, Predicate<Player> condition, Function<Player, Flight> flights,
+    public static void ifPlayer(Entity entity, Predicate<@NonNull Player> condition, Function<Player, Flight> flights,
                                 BiConsumer<Player, Flight> action) {
         if (entity instanceof Player player && condition.test(player)) {
             action.accept(player, flights.apply(player));
@@ -35,6 +37,9 @@ public final class FlightEventSupport {
     // 玩家克隆（如维度切换）时复制飞行状态
     public static void onPlayerClone(Player oldPlayer, Player newPlayer, boolean copyFlightState,
                                      Function<Player, Flight> flights) {
+        ControlFlyingMessageHandler.clearRateLimit(oldPlayer);
+        FlightSpeedAntiCheat.clear(oldPlayer);
+        FlightSpeedAntiCheat.clear(newPlayer);
         if (copyFlightState) {
             flights.apply(newPlayer).clone(flights.apply(oldPlayer));
         }
@@ -42,6 +47,8 @@ public final class FlightEventSupport {
 
     // 向玩家自己同步飞行状态（登录/重生/换维度后）
     public static void syncSelf(Player player, Function<Player, Flight> flights) {
+        ControlFlyingMessageHandler.clearRateLimit(player);
+        FlightSpeedAntiCheat.clear(player);
         flights.apply(player).sync(Flight.PlayerSet.ofSelf());
     }
 

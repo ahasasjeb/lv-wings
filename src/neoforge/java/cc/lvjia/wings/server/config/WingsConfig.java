@@ -9,6 +9,7 @@ public final class WingsConfig {
     private static final Logger LOGGER = LogManager.getLogger("WingsConfig");
 
     private static final ModConfigSpec.BooleanValue ALLOW_UNDERWATER_FLIGHT;
+    private static final ModConfigSpec.DoubleValue WING_HEIGHT_OFFSET;
 
     private static final ModConfigSpec.BooleanValue ENABLE_FLIGHT_ANTI_CHEAT;
     private static final ModConfigSpec.IntValue TAKEOFF_GRACE_TICKS;
@@ -30,6 +31,7 @@ public final class WingsConfig {
     private static final ModConfigSpec.DoubleValue UPWARD_ASSIST_MAX_BONUS;
 
     private static volatile FlightAntiCheatSettings FLIGHT_ANTI_CHEAT_SETTINGS = WingsConfigDefaults.FLIGHT_ANTI_CHEAT;
+    private static volatile double WING_HEIGHT_OFFSET_VALUE = WingsConfigDefaults.WING_HEIGHT_OFFSET;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -39,34 +41,41 @@ public final class WingsConfig {
                 .comment("Whether players can fly while underwater. Disabled by default.")
                 .define("allowUnderwaterFlight", WingsConfigDefaults.ALLOW_UNDERWATER_FLIGHT);
 
+        WING_HEIGHT_OFFSET = builder
+                .comment("Vertical wing render offset in blocks. Positive values move wings upward; only Y is changed.")
+                .defineInRange("wingHeightOffset", WingsConfigDefaults.WING_HEIGHT_OFFSET,
+                        WingsConfigDefaults.WING_HEIGHT_OFFSET_MIN,
+                        WingsConfigDefaults.WING_HEIGHT_OFFSET_MAX);
+
         builder.pop();
 
-        builder.comment("Server-side anti-cheat settings for wings flight").push("flightAntiCheat");
+        builder.comment("Server-side anti-cheat settings for wings flight. Speed limits are blocks per server tick;",
+                "unused movement allowance and elapsed-time lag compensation are capped at three ticks.").push("flightAntiCheat");
 
         ENABLE_FLIGHT_ANTI_CHEAT = builder
                 .comment("Enable wings flight anti-cheat on server side. Default: true")
                 .define("enabled", WingsConfigDefaults.FLIGHT_ANTI_CHEAT.enabled());
 
         TAKEOFF_GRACE_TICKS = builder
-                .comment("Grace ticks after takeoff before speed checks are enforced.")
+                .comment("Server ticks before soft speed checks begin. Hard checks always apply; brief flight toggles do not renew grace.")
                 .defineInRange("takeoffGraceTicks", WingsConfigDefaults.FLIGHT_ANTI_CHEAT.takeoffGraceTicks(),
                         WingsConfigDefaults.FLIGHT_TAKEOFF_GRACE_TICKS_MIN,
                         WingsConfigDefaults.FLIGHT_TAKEOFF_GRACE_TICKS_MAX);
 
         SOFT_VIOLATION_LIMIT = builder
-                .comment("How many soft violations trigger correction.")
+                .comment("How many soft violating server ticks trigger correction (at most one violation per tick).")
                 .defineInRange("softViolationLimit", WingsConfigDefaults.FLIGHT_ANTI_CHEAT.softViolationLimit(),
                         WingsConfigDefaults.FLIGHT_VIOLATION_LIMIT_MIN,
                         WingsConfigDefaults.FLIGHT_VIOLATION_LIMIT_MAX);
 
         HARD_VIOLATION_LIMIT = builder
-                .comment("How many hard violations trigger correction.")
+                .comment("How many hard violating server ticks trigger correction (at most one violation per tick).")
                 .defineInRange("hardViolationLimit", WingsConfigDefaults.FLIGHT_ANTI_CHEAT.hardViolationLimit(),
                         WingsConfigDefaults.FLIGHT_VIOLATION_LIMIT_MIN,
                         WingsConfigDefaults.FLIGHT_VIOLATION_LIMIT_MAX);
 
         CORRECTION_COOLDOWN_TICKS = builder
-                .comment("Cooldown ticks between corrections.")
+                .comment("Server ticks during which restarting wings flight is blocked after a correction.")
                 .defineInRange("correctionCooldownTicks", WingsConfigDefaults.FLIGHT_ANTI_CHEAT.correctionCooldownTicks(),
                         WingsConfigDefaults.FLIGHT_CORRECTION_COOLDOWN_TICKS_MIN,
                         WingsConfigDefaults.FLIGHT_CORRECTION_COOLDOWN_TICKS_MAX);
@@ -144,8 +153,16 @@ public final class WingsConfig {
         return FLIGHT_ANTI_CHEAT_SETTINGS;
     }
 
+    public static double getWingHeightOffset() {
+        return WING_HEIGHT_OFFSET_VALUE;
+    }
+
     public static void validate() {
         isUnderwaterFlightAllowed();
+        WING_HEIGHT_OFFSET_VALUE = WingsConfigDefaults.clamp(
+                readDouble(WING_HEIGHT_OFFSET, WingsConfigDefaults.WING_HEIGHT_OFFSET, "wingHeightOffset"),
+                WingsConfigDefaults.WING_HEIGHT_OFFSET_MIN,
+                WingsConfigDefaults.WING_HEIGHT_OFFSET_MAX);
         FLIGHT_ANTI_CHEAT_SETTINGS = loadFlightAntiCheatSettings();
     }
 

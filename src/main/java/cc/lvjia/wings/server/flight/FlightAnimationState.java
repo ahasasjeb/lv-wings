@@ -1,7 +1,7 @@
 package cc.lvjia.wings.server.flight;
 
 // 飞行动画状态枚举：IDLE → LIFT → GLIDE/LAND/FALL
-// periodicallySynced 表示飞行中是否定期向客户端同步该状态（补偿丢包）
+// periodicallySynced 表示是否定期用服务端快照校正客户端动画。
 public enum FlightAnimationState {
     IDLE(0, false),   // 地面空闲，无需周期同步
     LIFT(1, true),    // 抬升阶段，需要补包

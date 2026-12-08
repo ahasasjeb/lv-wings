@@ -19,7 +19,7 @@ import net.minecraft.world.entity.player.Player;
 @SuppressWarnings("null")
 public record MessageControlFlying(boolean isFlying) implements Message {
     public static final CustomPacketPayload.Type<MessageControlFlying> TYPE = new CustomPacketPayload.Type<>(
-            WingsMod.locate("control_flying"));
+            WingsMod.locate("f"));
     public static final StreamCodec<FriendlyByteBuf, MessageControlFlying> STREAM_CODEC = StreamCodec.of(
             (buf, message) -> buf.writeBoolean(message.isFlying()),
             buf -> new MessageControlFlying(buf.readBoolean()));

@@ -1,7 +1,10 @@
 package cc.lvjia.wings.server.net;
 
+import cc.lvjia.wings.WingsAttachments;
 import cc.lvjia.wings.server.net.clientbound.MessageSyncFlight;
+import cc.lvjia.wings.server.net.serverbound.FlightSyncRequestHandler;
 import cc.lvjia.wings.server.net.serverbound.MessageControlFlying;
+import cc.lvjia.wings.server.net.serverbound.MessageRequestFlightSync;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -18,8 +21,13 @@ public final class Network {
     // 注册客户端↔服务端的 payload 类型及处理器
     public void register() {
         PayloadTypeRegistry.serverboundPlay().register(MessageControlFlying.TYPE, MessageControlFlying.STREAM_CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(MessageRequestFlightSync.TYPE,
+                MessageRequestFlightSync.STREAM_CODEC);
         PayloadTypeRegistry.clientboundPlay().register(MessageSyncFlight.TYPE, MessageSyncFlight.STREAM_CODEC);
         ServerPlayNetworking.registerGlobalReceiver(MessageControlFlying.TYPE, MessageControlFlying::handle);
+        ServerPlayNetworking.registerGlobalReceiver(MessageRequestFlightSync.TYPE, (message, context) ->
+                context.server().execute(() -> FlightSyncRequestHandler.handle(context.player(), message.playerId(),
+                        WingsAttachments::getFlight)));
         LOGGER.info("Network payloads registered");
     }
 

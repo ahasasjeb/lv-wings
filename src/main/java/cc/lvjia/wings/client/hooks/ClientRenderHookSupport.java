@@ -10,37 +10,26 @@ import org.jspecify.annotations.Nullable;
 import java.util.function.Consumer;
 
 public final class ClientRenderHookSupport {
-    private static final ThreadLocal<AbstractClientPlayer> RENDERING_PLAYER = new ThreadLocal<>();
-
     private ClientRenderHookSupport() {
     }
 
-    public static void onExtractPlayerRenderState(AbstractClientPlayer player) {
-        RENDERING_PLAYER.set(player);
-    }
-
     public static void withResolvedPlayer(@Nullable AvatarRenderState state, Consumer<AbstractClientPlayer> action) {
-        try {
-            AbstractClientPlayer player = resolvePlayer(state);
-            if (player != null) {
-                action.accept(player);
-            }
-        } finally {
-            RENDERING_PLAYER.remove();
+        AbstractClientPlayer player = resolvePlayer(state);
+        if (player != null) {
+            action.accept(player);
         }
     }
 
     public static @Nullable AbstractClientPlayer resolvePlayer(@Nullable AvatarRenderState state) {
-        if (state != null) {
-            Minecraft minecraft = Minecraft.getInstance();
-            ClientLevel level = minecraft.level;
-            if (level != null) {
-                Entity entity = level.getEntity(state.id);
-                if (entity instanceof AbstractClientPlayer found) {
-                    return found;
-                }
-            }
+        if (state == null) {
+            return null;
         }
-        return RENDERING_PLAYER.get();
+        Minecraft minecraft = Minecraft.getInstance();
+        ClientLevel level = minecraft.level;
+        if (level == null) {
+            return null;
+        }
+        Entity entity = level.getEntity(state.id);
+        return entity instanceof AbstractClientPlayer found ? found : null;
     }
 }

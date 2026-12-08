@@ -3,16 +3,16 @@ package cc.lvjia.wings.client.renderer;
 import cc.lvjia.wings.WingsMod;
 import cc.lvjia.wings.client.flight.FlightView;
 import cc.lvjia.wings.client.flight.FlightViews;
+import cc.lvjia.wings.client.hooks.ClientRenderHookSupport;
 import cc.lvjia.wings.server.apparatus.FlightApparatus;
+import cc.lvjia.wings.server.config.WingsConfig;
 import cc.lvjia.wings.server.flight.Flights;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.player.PlayerModel;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.AbstractClientPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
@@ -41,7 +41,7 @@ public final class WingsLayerRenderer {
 
     public static void submitWings(@NonNull PoseStack poseStack, @NonNull SubmitNodeCollector submitNodeCollector,
                                    int packedLight, @NonNull AvatarRenderState state, @NonNull PlayerModel parentModel) {
-        AbstractClientPlayer player = resolvePlayer(state);
+        AbstractClientPlayer player = ClientRenderHookSupport.resolvePlayer(state);
         if (player == null || player.isInvisible()) {
             return;
         }
@@ -54,6 +54,7 @@ public final class WingsLayerRenderer {
             if (state.isCrouching) {
                 poseStack.translate(0.0D, 0.2D, 0.0D);
             }
+            poseStack.translate(0.0D, -WingsConfig.getWingHeightOffset(), 0.0D);
             ModelPart body = Objects.requireNonNull(parentModel.body, "player body");
             body.translateAndRotate(poseStack);
             submitNodeCollector.submitCustomGeometry(poseStack, form.getRenderType(), (pose, buffer) -> {
@@ -91,7 +92,7 @@ public final class WingsLayerRenderer {
             return;
         }
 
-        AbstractClientPlayer player = resolvePlayer(state);
+        AbstractClientPlayer player = ClientRenderHookSupport.resolvePlayer(state);
         if (player == null || hasVisibleWings(player)) {
             return;
         }
@@ -113,15 +114,6 @@ public final class WingsLayerRenderer {
                 state.outlineColor,
                 null);
         poseStack.popPose();
-    }
-
-    private static AbstractClientPlayer resolvePlayer(AvatarRenderState state) {
-        Minecraft minecraft = Minecraft.getInstance();
-        ClientLevel level = minecraft.level;
-        if (level != null && level.getEntity(state.id) instanceof AbstractClientPlayer player) {
-            return player;
-        }
-        return null;
     }
 
     private static boolean hasVisibleWings(AbstractClientPlayer player) {

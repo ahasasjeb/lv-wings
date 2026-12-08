@@ -8,6 +8,7 @@ import cc.lvjia.wings.server.dreamcatcher.InSomniableEventHandler;
 import cc.lvjia.wings.server.flight.FlightSpeedAntiCheat;
 import cc.lvjia.wings.server.flight.Flights;
 import cc.lvjia.wings.server.item.WingsItems;
+import cc.lvjia.wings.server.net.serverbound.FlightSyncRequestHandler;
 import cc.lvjia.wings.server.net.serverbound.MessageControlFlying;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityLevelChangeEvents;
@@ -45,6 +46,7 @@ public final class FabricServerEventHandler {
         ServerPlayerEvents.LEAVE.register(player -> {
             MessageControlFlying.clearRateLimit(player);
             FlightSpeedAntiCheat.clear(player);
+            FlightSyncRequestHandler.clear(player);
         });
         // 玩家克隆（维度切换/重生）时复制飞行和捕梦网状态
         ServerPlayerEvents.COPY_FROM.register((oldPlayer, newPlayer, alive) -> {
