@@ -1,6 +1,6 @@
 # 项目结构说明
 
-这是一个 Minecraft 26.4 的 Fabric + NeoForge 双加载器项目。源码统一放在根目录的 `src` 下，通过 source set 区分共享代码和平台胶水代码。
+这是一个 Minecraft 26.4.1 的 Fabric + NeoForge 双加载器项目。源码统一放在根目录的 `src` 下，通过 source set 区分共享代码和平台胶水代码。
 
 ## 目录约定
 
@@ -65,9 +65,9 @@
     客户端 mixin/hook 后的共享行为。
 
 ## 构建与验证
-- 双平台完整验证命令：`.\gradlew.bat build`（Fabric + NeoForge 26.4.0.0-beta）。快照 / RC 期间可用
+- 双平台完整验证命令：`.\gradlew.bat build`（Fabric + NeoForge 26.4.1.4-beta）。快照 / RC 期间可用
   `-PfabricOnly=true` 跳过 NeoForge 配置。
-- ModDevGradle 2.0.150 默认使用 NeoForm Runtime 2.0.31，支持对 `net.minecraft.core.HolderSet$1` 这类匿名类应用 AT。
+- ModDevGradle 2.0.151 默认使用 NeoForm Runtime 2.0.31，支持对 `net.minecraft.core.HolderSet$1` 这类匿名类应用 AT。
 - 无窗口迁移验证：`.\gradlew.bat -PfabricOnly=true -I scripts/verify-fabric-migration.gradle :fabric:migrationSmoke`。
   实际验证 Fabric Mixin 变换、两种翅膀模型和酿造配方；不替代进世界后的视觉和联机测试。
 - 编译需要 JDK 25
